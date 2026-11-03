@@ -1,0 +1,1252 @@
+---
+title: "PSASO Data Analysis"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{PSASO Data Analysis}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(PSASO)
+```
+
+READ DATA\\
+READ THE LANDMARKS COORDINATES\\
+
+
+```{r,warning = FALSE, message = FALSE, eval=FALSE}
+
+#REPLACE THE PATH 
+# df <- "C:/Users/mpric/Documents/Activitate_sttintifica/consulting/DZNE_Object_oriented_DA/MCI_data/MCIcoords.txt"
+mylandmarks <-   read.table(file = df, header = FALSE)
+head(mylandmarks)
+colnames(mylandmarks) <- c("x","y","z")
+class(mylandmarks)
+
+
+```
+
+READ ALL DIFFERENT NAMES OF THE PATH FILES\\
+
+
+
+```{r, echo=FALSE,warning = FALSE, message = FALSE, eval=FALSE}
+#CHANGE DIRECTORY
+# path="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/DZNE_Object_oriented_DA/MCI_data/output_2013_short/"
+nume_fisiere_2013 =  list.files(path)
+
+##CHANGE DIRECTORY
+# path="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/DZNE_Object_oriented_DA/MCI_data/output_2014_short/"
+nume_fisiere_2014 =  list.files(path)
+
+name_participants_2013 <- read_names(nume_fisiere_2013)
+name_participants_2014 <- read_names(nume_fisiere_2014)
+
+
+name_participants <- rbind(name_participants_2013[[1]],name_participants_2014[[1]])
+
+
+# ####
+ n1 <- dim(name_participants_2013[[1]])[1]
+ n2 <- dim(name_participants_2014[[1]])[1]
+
+
+```
+
+
+
+
+READ METADATA AND INTERSECT IT WITH THE PATH DATA\\
+
+```{r, echo=FALSE,warning = FALSE, message = FALSE, eval=FALSE}
+ #CHANGE DIRECTORY
+ # mymetadata <- read.csv("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/DZNE_Object_oriented_DA/MCI_data/MCI_full DSNT.csv")
+ colnames(mymetadata)
+# 
+
+ str(mymetadata)
+ head(mymetadata)
+ glimpse(mymetadata)
+ 
+ #remove empty and NA rows
+mymetadata <- mymetadata[!apply(is.na(mymetadata) | mymetadata == "", 1, all),]
+metaids <- as.vector(unique(mymetadata$id)) 
+
+############################
+##INTERSECT METADATA WITH PATH DATA 
+##split grouos in CTR, DAT, MCI
+splitids <- split_groups(name_participants,unique(mymetadata[,c("group","id")]))
+#########3
+####create the DIS group
+
+DISids <- as.character(intersect(name_participants[,1],unlist(list(splitids[[3]], splitids[[4]]))))
+####################################################3
+###create meta data for the common ids, CTR and DIS 
+mymetadata <- mymetadata[mymetadata$id%in%splitids[[1]],]
+#################
+
+
+
+```
+
+
+
+READ PATH COORDINATES AS LIST OF LISTS \\
+
+```{r error=FALSE,include=FALSE,warning = FALSE, message = FALSE, eval=FALSE}
+
+#READ PATH COORDINATES
+####################
+myfiles <- list(list())
+#CHANGE DIRECTORY
+# path="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/DZNE_Object_oriented_DA/MCI_data/output_2013_short/"
+
+for (i in 1:n1){
+  myfiles[[read_names(nume_fisiere_2013[i])[[1]][1,1]]] <- list()
+  
+  myfiles[[read_names(nume_fisiere_2013[i])[[1]][1,1]]] <- read_list_path(path,nume_fisiere_2013[i])
+  
+   
+    
+}  
+
+
+#CHANGE DIRECTORY
+# path="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/DZNE_Object_oriented_DA/MCI_data/output_2014_short/"
+
+for (i in (n1+1):(n1+n2)){
+  myfiles[[read_names(nume_fisiere_2014[i-n1])[[1]][1,1]]] <- list()
+  
+  myfiles[[read_names(nume_fisiere_2014[i-n1])[[1]][1,1]]] <- read_list_path(path,nume_fisiere_2014[i-n1])
+    
+} 
+
+myfiles <- myfiles[-1]
+names(myfiles)
+
+
+##INTERSECT THEM WITH THE METADATA
+length(myfiles[splitids[[1]]])
+
+
+
+myfiles <- myfiles[splitids[[1]]]
+#SAMPLE SIZE
+n <- length(myfiles)
+
+
+#CHOOSE THE LEARNING TRIALS (4-15)
+learning_myfiles <- list(list())
+
+for (j in 1:n){
+  
+  learning_myfiles[[splitids[[1]][j]]] <-list()   
+  learning_myfiles[[splitids[[1]][j]]] <- myfiles[[splitids[[1]][j]]][c(-1,-2,-3)]
+  
+}
+#NAMES OF LEARNING TRIALS
+names(learning_myfiles)
+learning_myfiles <- learning_myfiles[-1]
+names(learning_myfiles)
+#NUMBER OF LEARNING TRIALS
+no_trials <- length(learning_myfiles[[1]])
+
+```
+
+
+
+READ GOAL (TREASURE) COORDINATES
+
+
+```{r, echo=FALSE, eval=FALSE}
+#GOAL COORDINATES
+x_treasure <- 800
+y_treasure <- 800
+
+```
+
+STATISTICAL ANALYSIS
+CHOOSE PROJECTIVE FRAME BASED ON THE HIGHESTS z COORDINATES\\
+CHOOSE LANDMARKS FOR  STATISTICAL ANALYSIS (ALL)\\
+choose metaparameters (alpha)\\
+
+```{r, echo=FALSE, eval=FALSE}
+#order the landmarks by the size of z
+#CHOOSE LANDMARKS FOR PROJECTIVE FRAME
+ordered_landmarks <- landmarks_choice (mylandmarks)
+
+#CHOOSE LANDMARKS FOR  STATISTICAL ANALYSIS
+pos_landmarks <- 6:78 -5 
+q <- length(pos_landmarks)
+
+#
+alpha <- 0.05
+#BONFERRONI CORRECTION
+#alpha <- 0.05/q
+```
+
+EXAMPLES OF THE COMPUTATION OF THE PROJECTIVE AND PROJECTIVE SHAPE COORDINATES FOR THE GOAL (mu_Z) AND FOR EACH PATH\\
+
+```{r, echo=FALSE,error=FALSE,include=FALSE,warning = FALSE, message = FALSE, eval=FALSE}
+#3-D COORDINATES FOR THE GOAL WITH RESPECT TO THE LANDMARKS FROM pos_landmarks
+mu_V_Z <- vztraj(c(800,800,0)-ordered_landmarks[[1]])
+#NORMALIZED
+mu_Z <-  vztraj(c(800,800,0)-ordered_landmarks[[1]])[[2]][,pos_landmarks]
+
+ trajcoord <- myfiles[[1]]$`trial 1`
+#3-D COORDINATES OF ONE PATH
+  B <- traj_coord(trajcoord,ordered_landmarks[[1]])
+#PROJECTIVE SHAPE COORDINATES OF ONE PATH
+  VZ <- vztraj(B[[1]]) 
+ 
+#PROJECTIVE SHAPE COORDINATES OF MULTIPLE PATHS BY STUDY FOR A PARTICIPANT
+  A <- VZ_projcoord(learning_myfiles[[splitids[[1]][j]]],ordered_landmarks[[1]],pos_landmarks)
+
+ 
+
+```
+
+COMPUTE THE EXTRINSIC MEAN OF THE PROJECTIVE SHAPE FOR THE INDIVIDAL TRAJECTORY OF EACH STUDY PARTICIPANT= PATH EXTRINSIC MEAN
+
+```{r, echo=FALSE,error=FALSE,include=FALSE,warning = FALSE, message = FALSE, eval=FALSE}
+ ################3
+ ###################
+ 
+ #COMPUTE THE PROJECTIVE SHAPE COORDINATES OF MULTIPLE PATHS FOR EACH STUDY PARTICIPANT
+#####COMPUTE THE EXTRINSIC MEAN OF THE INDIVIDAL TRAJECTORY FOR EACH STUDY PARTICIPANT $i$ AND EACH LEARNING TRIAL $trial$
+# ###
+
+
+
+ALLyy <- list(list(list()))
+
+#CHECK THE SAMPLE SIZE
+#n<- length(learning_myfiles)
+
+l1 <- 1#1
+l2 <- n#10#20#n
+
+for (i in l1:l2){
+
+
+      ALLyy[[splitids[[1]][i]]] <- list(list())
+      A <- VZ_projcoord(learning_myfiles[[splitids[[1]][i]]],ordered_landmarks[[1]],pos_landmarks)
+
+      for (trial in 1:no_trials){
+
+          ALLyy[[splitids[[1]][i]]][[names(learning_myfiles[[splitids[[1]][i]]])[trial]]] <- list()
+
+          B <- A[[2]][[names(learning_myfiles[[splitids[[1]][i]]])[trial]]]
+
+          ALLyy[[splitids[[1]][i]]][[names(learning_myfiles[[splitids[[1]][i]]])[trial]]] <- extrinsic_mu(B)
+
+          print(i)
+          print(trial)
+
+
+      }
+      ALLyy[[splitids[[1]][i]]] <- ALLyy[[splitids[[1]][i]]][-1]
+
+}
+
+# colnames(A[[1]][[1]][[2]])
+# the names are the id of the landmarks not the order
+ALLyy <- ALLyy[-1]
+#CHANGE THE DIRECTORY
+#save(ALLyy,file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ALLmu_hat.RData")
+
+
+
+
+```
+
+
+COMPUTE THE EXTRINSIC MEAN OF THE PATH EXTRINSIC MEANS TO THE GOAL PROJECTIVE SHAPE BY TRIAL AND BY GROUP
+
+
+```{r, echo=FALSE,warning=FALSE,include=FALSE,message = FALSE, eval=FALSE}
+# 
+# ## #compare the extrinsic projective shape mean with the treasure projective shape in each trial  separately by populations
+# #
+ #  load("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ALLmu_hat.RData")
+
+
+
+###EXTRINSIC MEAN DATA TEST FOR CTR AND DIS
+names(ALLyy)
+CTRall <- ALLyy[names(ALLyy)%in%splitids[[2]]]
+DISall <- ALLyy[names(ALLyy)%in%c(splitids[[3]],splitids[[4]])]
+
+############
+alpha
+##alpha=0.05 NOT CORRECTED FOR MULTIPLE TESTING
+## alpha=0.05/q BONFERRONI CORRECTED FOR MULTIPLE TESTING
+
+
+BB <- list(list())
+em_ctr <- list()
+CTRRej_matrix <- matrix(nrow=no_trials,ncol=q,dimnames=list(paste("trial",1:no_trials),paste("landmark",1:q)))
+
+
+
+for (trial in 1:no_trials){
+# #CREATE DATA SET OF EXTRINSIC MEANS FOR CTR
+  BB[[names(CTRall[[1]])[trial]]] <- list()
+  
+  for (j in 1:length(CTRall)){
+# #
+      BB[[names(CTRall[[1]])[trial]]][[names(CTRall)[j]]] <- CTRall[[names(CTRall)[j]]][[ names(CTRall[[1]])[trial]]]
+# #
+# #
+    }
+  print( names(CTRall[[1]])[trial])
+  
+  BB  <- BB[-1]
+    #APPLY ONE SAMPLE TEST
+  em_ctr[[names(CTRall[[1]])[trial]]] <- onesample_test (BB[[names(CTRall[[1]])[trial]]],mu_Z,alpha)
+
+  CTRRej_matrix[trial,] <- em_ctr[[names(CTRall[[1]])[trial]]][[4]]
+  rownames(CTRRej_matrix)[trial] <- names(CTRall[[1]])[trial]
+  
+
+# #
+}
+  colnames(CTRRej_matrix) <- colnames(em_ctr[[names(CTRall[[1]])[trial]]][[4]]) 
+# 
+#CHANGE DIRECTORY
+#   save(em_ctr,file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/mu_ctr_result.RData")
+# save( CTRRej_matrix,file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTRRej_matrix.RData")
+# 
+# 
+
+# #
+BB <- list(list())
+# #
+em_dis <- list()
+#  DISej_matrix <- matrix(nrow=no_trials,ncol=q)
+DISRej_matrix <- matrix(nrow=no_trials,ncol=q,dimnames=list(paste("trial",1:no_trials),paste("landmark",1:q)))
+
+
+
+for (trial in 1:no_trials){
+# #CREATE DATA SET OF EXTRINSIC MEANS FOR CTR
+  BB[[names(DISall[[1]])[trial]]] <- list()
+  
+  for (j in 1:length(DISall)){
+# #
+      BB[[names(DISall[[1]])[trial]]][[names(DISall)[j]]] <- DISall[[names(DISall)[j]]][[ names(DISall[[1]])[trial]]]
+# #
+# #
+    }
+  print( names(DISall[[1]])[trial])
+  
+  BB  <- BB[-1]
+    #APPLY ONE SAMPLE TEST
+  em_dis[[names(DISall[[1]])[trial]]] <- onesample_test (BB[[names(DISall[[1]])[trial]]],mu_Z,alpha)
+
+  DISRej_matrix[trial,] <- em_dis[[names(DISall[[1]])[trial]]][[4]]
+  rownames(DISRej_matrix)[trial] <- names(DISall[[1]])[trial]
+  
+#    names(CTRRej_matrix[[trial]]) <- "CTR"
+#    #names(CTRRej_matrix[[trial]])[[2]] <- names(CTRmyfiles)[i]
+# #
+}
+  colnames(DISRej_matrix) <- colnames(em_dis[[names(DISall[[1]])[trial]]][[4]]) 
+# 
+  #CHANGE THE DIRECTORY
+#   save(em_dis,file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/mu_dis_result.RData")
+# save( DISRej_matrix,file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/DISRej_matrix.RData")
+
+#
+#
+```
+
+
+PLOT THE (INDIVDUAL) PATH EXTRINSIC MEANS AND THE POPULATION EXTRINSIC MEAN FOR EACH LANDMARK ON SPHERES CENTERED (NORTH POLE) ON the TREASURE PROJECTIVE SHAPE 
+
+
+
+```{r error=FALSE,include=FALSE,echo=FALSE,warning=FALSE,message = FALSE, eval=FALSE}
+#compare the extrinsic projective shape mean in one trial for each population with the treasure projective shape
+
+  
+# CHANGE DIRECTORY
+# load(file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ALLmu_hat.RData")
+# load("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/mu_ctr_result.RData")
+# load("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/mu_dis_result.RData")
+
+
+str(ALLyy)
+names(ALLyy)
+sample_size <- length(ALLyy)
+#n== sample_size
+names(ALLyy)
+
+
+#SPLIT BY GROUPS
+CTRall <- ALLyy[names(ALLyy)%in%splitids[[2]]]
+DISall <- ALLyy[names(ALLyy)%in%c(splitids[[3]],splitids[[4]])]
+
+###EXTRINSIC MEAN DATA TEST FOR CTR AND DIS
+str(em_ctr)
+length(em_ctr)
+names(em_ctr)
+
+str(em_dis)
+length(em_dis)
+names(em_dis)
+#####################
+m <-3
+
+
+no_trials
+B <- matrix(nrow=m+1,ncol=length(CTRall)+1)
+C <- matrix(nrow=m+1,ncol=length(DISall)+1)
+
+
+for (j in 1:q){
+
+
+  for (trial in 1:no_trials){
+    
+    for (k in 1:length(CTRall)){
+
+      
+      B[,k] <- CTRall[[k]][[trial]][,j]
+    }
+    
+    B[,length(CTRall)+1] <- em_ctr[[trial]][[2]][,j]
+    
+    ctrplot <- plot_extrinsic_mean(B,mu_Z[,j])
+    #plot(ctrplot)
+        ggsave(ctrplot,
+       filename = paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/emctrplotnew",names(CTRall)[k],names(CTRall[[k]])[trial],"landmark",colnames(CTRall[[k]][[trial]])[j] ,".png",sep=""),
+       device = "png"
+    ,height = 5, width = 7, units = "in",dpi=100)
+
+  }
+  
+
+  print( colnames(CTRall[[k]][[trial]])[j])
+}
+
+
+
+for (j in 1:q){
+
+
+  for (trial in 1:no_trials){
+    
+    for (k in 1:length(DISall)){
+
+      
+      C[,k] <- DISall[[k]][[trial]][,j]
+    }
+    
+    C[,length(DISall)+1] <- em_dis[[trial]][[2]][,j]
+    displot <- plot_extrinsic_mean(C,mu_Z[,j])
+    #plot(ctrplot)
+        ggsave(displot,
+       filename = paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/emctrplotnew",names(DISall)[k],names(DISall[[k]])[trial],"landmark",colnames(DISall[[k]][[trial]])[j] ,".png",sep=""),
+       device = "png"
+    ,height = 5, width = 7, units = "in",dpi=100)
+
+  }
+  
+
+  print( colnames(DISall[[k]][[trial]])[j])
+}
+
+```
+
+PLOT THE POPULATION EXTRINSIC MEANS FOR EACH LANDMARK ON SPHERES CENTERED (NORTH POLE) IN THE GOAL PROJECTIVE SHAPE FOR ALL TRIALS IN A PLOT
+
+```{r error=FALSE,include=FALSE, echo=FALSE,warning=FALSE,message = FALSE, eval=FALSE}
+#compare the extrinsic projective shape mean in one trial for each population with the treasure projective shape
+
+  
+
+#   load(file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/em_ctr_ord.RData")
+#   load(file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/em_dis_ord.RData")
+#
+
+
+
+#####################
+m <-3
+
+str(em_ctr)
+str(em_dis)
+    
+  
+no_trials
+B <- matrix(nrow=m+1,ncol=no_trials)
+C <- matrix(nrow=m+1,ncol=no_trials)
+
+
+for (j in 1:q){
+
+
+  for (trial in 1:no_trials){
+
+    #B[,1] <- mu_Z[,j]
+    B[,trial] <- em_ctr[[trial]][[2]][,j]
+  
+
+  }
+  
+ 
+  ctrplot <- plot_extrinsic_mean(B,mu_Z[,j])
+#plot(ctrplot)
+
+    ggsave(ctrplot,
+       filename = paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/emctrplotnew",colnames(em_ctr[[trial]][[2]])[j] ,".png",sep=""),
+       device = "png"
+    ,height = 5, width = 7, units = "in",dpi=100)
+
+  print(colnames(em_ctr[[trial]][[2]])[j] )
+}
+
+
+for (j in 1:q){
+
+
+  for (trial in 1:no_trials){
+
+   
+    C[,trial] <- em_dis[[trial]][[2]][,j]
+  
+
+  }
+  
+ 
+  displot <- plot_extrinsic_mean(C,mu_Z[,j])
+#plot(ctrplot)
+
+    ggsave(displot,
+       filename = paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/emdisplotnew",colnames(em_dis[[trial]][[2]])[j] ,".png",sep=""),
+       device = "png"
+    ,height = 5, width = 7, units = "in",dpi=100)
+
+  print(colnames(em_dis[[trial]][[2]])[j] )
+}
+
+```
+
+
+
+
+
+PLOT THE REJECTION MATRIX FOR ONE SAMPLE TEST 
+
+```{r, echo=FALSE,error=FALSE,include=FALSE,warning = FALSE, message = FALSE, eval=FALSE}
+
+# load(file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/em_dis_ord.RData")
+# # 
+# load(file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/em_ctr_ord.RData")
+
+alpha
+# #CONFIDENCE INTERVALS NOT CORRECTED/CORRECTED FOR MULTIPLE COMPARISONS?
+####################3
+
+
+
+length(em_ctr)
+
+length(em_dis)
+
+B <- matrix(0,no_trials,q)
+C <- matrix(0,no_trials,q)
+
+for (j in 1:no_trials){
+  
+  B[j,] <-   em_ctr[[j]][[4]]
+  C[j,] <-   em_dis[[j]][[4]]
+  
+}
+
+colnames(B) <- colnames(em_ctr[[1]][[2]])
+colnames(C) <- colnames(em_dis[[1]][[2]])
+
+rownames(B)<- names(em_ctr)
+rownames(C)<- names(em_dis)
+
+par(mfrow = c(1, 2))
+
+
+# white for 0, black for 1
+
+ image(1:no_trials,1:q,B, col = c( "white","black"),xaxt='n',yaxt='n', ann=FALSE) # white for 0, black for 1
+ axis(1, 1:no_trials, names(em_ctr),las=3)
+ axis(2, 1:q, colnames(em_ctr[[1]][[2]]))
+ text(x = row(B), y = col(B), labels = B, cex = 1.2)
+  box()
+    
+    
+  image(1:12,1:73,C, col = c("white", "black"),xaxt='n',yaxt='n', ann=FALSE) # white for 0, black for 1
+  axis(1, 1:no_trials, names(em_dis),las=3)
+  axis(2, 1:q, colnames(em_dis[[1]][[2]]))
+  box()
+########################3
+  df <- as.data.frame(as.table(B))
+  colnames(df) <- c("Trial","Landmark","Value")
+ggplot(df, aes(Trial, Landmark, fill = Value)) +
+  geom_tile() +
+  geom_text(aes(label = Value), color = "white") +
+  theme_minimal()
+
+#########################
+
+    df <- as.data.frame(as.table(C))
+  colnames(df) <- c("Trial","Landmark","Value")
+ggplot(df, aes(Trial, Landmark, fill = Value)) +
+  geom_tile() +
+  geom_text(aes(label = Value), color = "white") +
+  theme_minimal()
+
+```
+
+
+
+PAIRED TWO SAMPLE TESTS
+
+```{r echo=FALSE,error=FALSE,include=FALSE,warning = FALSE, message = FALSE, eval=FALSE}
+
+  
+# CHANGE DIRECTORY
+# load(file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ALLmu_hat.RData")
+
+
+q
+#q <- dim(ALLyy[[1]][[2]])[2]
+str(ALLyy)
+names(ALLyy)
+sample_size <- length(ALLyy)
+#n== sample_size?
+names(ALLyy)
+
+
+#SPLIT BY GROUPS
+CTRall <- ALLyy[names(ALLyy)%in%splitids[[2]]]
+DISall <- ALLyy[names(ALLyy)%in%c(splitids[[3]],splitids[[4]])]
+
+
+
+###########3
+
+#H_0:identity quaternion=mu
+mu_0 <- matrix(rep(c(0,0,0,1),q),ncol=q)
+ll=1# for H1_H2bar,
+#ll=2 for H2bar_H1,
+#ll=3 for H2_H1bar,
+#ll=4 for H1bar_H2
+
+#alpha <- 0.05
+
+alpha
+#Bonferroni correction
+#alpha <- 0.05/q
+
+
+
+H_dot_Hbar_CTR <- list(list())
+H_dot_Hbar_DIS <- list(list())
+CTR_paired_et <- list(list())
+DIS_paired_et <- list(list())
+
+ for (trial in 1:(no_trials-1)){
+  H_dot_Hbar_CTR[[trial]] <- list()
+
+  for (k in 1:length(CTRall)){
+
+
+      H_dot_Hbar_CTR[[trial]][[k]] <- t(make_H_dot_Hbar(CTRall[[k]][[trial]],CTRall[[k]][[trial+1]])[[ll]])
+
+ }
+
+
+    CTR_paired_et[[trial]] <- onesample_test ( H_dot_Hbar_CTR[[trial]],mu_0,alpha)
+    
+ }
+names(CTR_paired_et) <- names(CTRall[[k]])[-1]
+
+   for (trial in 1:(no_trials-1)){
+
+    H_dot_Hbar_DIS[[trial]] <- list()
+
+    for (k in 1:length(DISall)){
+
+
+
+        H_dot_Hbar_DIS[[trial]][[k]] <- t(make_H_dot_Hbar(DISall[[k]][[trial]],DISall[[k]][[trial+1]])[[ll]])
+
+
+    }
+
+
+    DIS_paired_et[[trial]] <- onesample_test ( H_dot_Hbar_DIS[[trial]],mu_0,alpha)
+ }
+
+names(DIS_paired_et) <- names(DISall[[k]])[-1]
+
+#CHANGE DIRECTORY
+ # save(CTR_paired_et,file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTR_paired",ll,".RData",sep=""))
+ # save(DIS_paired_et,file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/DIS_paired",ll,".RData",sep=""))
+#
+
+
+
+
+ 
+ 
+```
+
+
+PLOT THE PAIRED SAMPLES TESTING RESULTS
+
+```{r error=FALSE,include=FALSE, eval=FALSE}
+ll
+ # ll=1
+#ll=1,2,3,4
+  # # 
+# load(file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTR_paired",ll,".RData",sep=""))
+# 
+# load(file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/DIS_paired",ll,".RData",sep=""))
+
+################3
+###################
+
+
+length(CTR_paired_et)
+
+length(DIS_paired_et)
+
+B <- matrix(0,no_trials-1,q)
+C <- matrix(0,no_trials-1,q)
+
+for (j in 1:(no_trials-1)){
+  
+  B[j,] <-   CTR_paired_et[[j]][[4]]
+  C[j,] <-   DIS_paired_et[[j]][[4]]
+  
+}
+
+rownames(B) <- names(CTR_paired_et) 
+rownames(C) <- names(DIS_paired_et) 
+colnames (B) <- colnames(CTRall[[1]][[1]])
+colnames(C) <- colnames(DISall[[1]][[1]])
+
+#CHANGE DIRECTORY
+# write.table(B, "C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTRhhbarsim2.txt", sep="\t", row.names=TRUE)
+# write.table(C, "C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/DIShhbarsim2.txt", sep="\t", row.names=TRUE)
+
+
+par(mfrow = c(1, 2))
+
+# white for 0, black for 1
+
+ image(1:no_trials-1,1:q,B, col = c("white", "black"),  ,xaxt='n',yaxt='n', ann=FALSE) # white for 0, black for 1
+ axis(1, 1:(no_trials-1), rownames(B),las=3)
+ axis(2, 1:q, colnames(B))
+  box()
+    
+    
+  image(1:no_trials,1:q,C, col = c("white", "black"),xaxt='n',yaxt='n', ann=FALSE) # white for 0, black for 1
+  axis(1, 1:(no_trials-1), rownames(C),las=3)
+  axis(2, 1:q, colnames(C))
+  box()
+  
+  
+  ##########################
+
+    df <- as.data.frame(as.table(B))
+  colnames(df) <- c("Trial","Landmark","Value")
+ggplot(df, aes(Trial, Landmark, fill = Value)) +
+  geom_tile() +
+  geom_text(aes(label = Value), color = "white") +
+  theme_minimal()
+
+
+    df <- as.data.frame(as.table(C))
+  colnames(df) <- c("Trial","Landmark","Value")
+ggplot(df, aes(Trial, Landmark, fill = Value)) +
+  geom_tile() +
+  geom_text(aes(label = Value), color = "white") +
+  theme_minimal()
+
+```
+
+INDEPENDENT TWO SAMPLE TEST
+
+
+```{r error=FALSE,include=FALSE, eval=FALSE}
+# CHANGE DIRECTORY
+# load(file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ALLmu_hat.RData")
+
+
+q
+#q <- dim(ALLyy[[1]][[2]])[2]
+str(ALLyy)
+names(ALLyy)
+sample_size <- length(ALLyy)
+#n== sample_size?
+names(ALLyy)
+
+
+#SPLIT BY GROUPS
+CTRall <- ALLyy[names(ALLyy)%in%splitids[[2]]]
+DISall <- ALLyy[names(ALLyy)%in%c(splitids[[3]],splitids[[4]])]
+#alpha<-0.05
+alpha
+#Bonferroni correction
+#alpha/q
+ll <- 1
+#2,3,4
+
+B_CTR <- list(list())
+B_DIS <- list(list())
+
+
+for (trial in 1:no_trials){
+  
+  B_CTR[[trial]] <- list()
+  
+  for (k in 1:length(CTRall)){
+    
+    B_CTR[[trial]][[k]] <- CTRall[[k]][[trial]]
+
+    
+  }
+  
+  B_DIS[[trial]] <- list()
+  
+  for (k in 1:length(DISall)){
+    
+  B_DIS[[trial]][[k]] <- DISall[[k]][[trial]]
+  
+  }
+} 
+names(B_CTR) <- names(CTRall[[1]])
+names(B_DIS) <- names(DISall[[1]])
+
+
+CTR_DIS_test <- list(list())
+CTR_DIS_rej_matrix <- matrix(0,no_trials,q)
+
+
+  
+for (trial in 1:no_trials){
+    
+    CTR_DIS_test[[trial]] <-   twosample_test (B_CTR[[trial]],B_DIS[[trial]],ll,alpha)
+    CTR_DIS_rej_matrix[trial,] <- CTR_DIS_test[[trial]][[4]]
+    
+  }
+
+names(CTR_DIS_test) <- names(B_CTR)
+rownames(CTR_DIS_rej_matrix) <- names(B_CTR)
+colnames(CTR_DIS_rej_matrix) <- colnames(B_CTR[[1]][[1]])
+
+#CHANGE DIRECTORY
+
+#   save(CTR_DIS_test,file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTR_DIS_test",ll,".RData"))
+# save(CTR_DIS_rej_matrix,file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTR_DIS_rej_matrix",ll,".RData"))
+
+
+```
+ PLOT RESULTS INDEPENDENT TWO SAMPLE TEST
+```{r error=FALSE,include=FALSE, eval=FALSE}
+
+# ll
+#ll=1#,2,3,4
+  # # 
+# 
+# load(file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTR_DIS_rej_matrix.RData")
+
+ll
+
+
+dim(CTR_DIS_rej_matrix)
+
+
+  
+ 
+# white for 0, H0, black for H1, 1
+
+ image(1:no_trials,1:q,CTR_DIS_rej_matrix, col = c("white", "black"),  ,xaxt='n',yaxt='n', ann=FALSE) # white for 0, black for 1
+ axis(1, 1:no_trials, rownames(CTR_DIS_rej_matrix),las=3)
+ axis(2, 1:q, colnames(CTR_DIS_rej_matrix))
+  box()
+######################3
+  
+    df <- as.data.frame(as.table(CTR_DIS_rej_matrix))
+  colnames(df) <- c("Trial","Landmark","Value")
+ggplot(df, aes(Trial, Landmark, fill = Value)) +
+  geom_tile() +
+  geom_text(aes(label = Value), color = "white") +
+  theme_minimal()
+    
+
+
+```
+DATA SETS for ADABoosting ANALYSIS
+
+
+
+
+
+
+```{r, echo=FALSE,warning=FALSE, eval=FALSE}
+ ################3
+ ###################
+ 
+ #PROJECTIVE SHAPE COORDINATES FOR ALL STUDY PARTICIPANTS BY TRIAL
+###
+
+ALLVZ_proj <- list(list())
+
+
+length(learning_myfiles)
+
+
+
+for (i in 1:length(splitids[[1]])){
+
+
+      ALLVZ_proj[[splitids[[1]][i]]] <- list()
+      ALLVZ_proj[[splitids[[1]][i]]] <- VZ_projcoord(learning_myfiles[[splitids[[1]][i]]],ordered_landmarks[[1]],pos_landmarks)
+
+
+}
+
+ ALLVZ_proj <-  ALLVZ_proj[-1]
+
+ #CHANGE DIRECTORY
+save(ALLVZ_proj,file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ALLVZ_proj.RData"))
+
+```
+
+Path (individual) Hotelling's statistics for all study participants by trial  
+
+```{r, echo=FALSE,warning=FALSE, eval=FALSE}
+# 
+#Path (individual) Hotelling's statistics for all study participants by trial 
+#IT COMPUTES THE HOTELLING'S DISTANCE BETWEEN THE INDIVIDUAL PATH PROJECTIVE SHAPE COORDINATES TO THE GOAL PROJECTIVE SHAPE COOORDINATES FOR EACH LANDMARK
+#THE VARIABLE DOES NOT DEPEND ON THE GROUP VARIANCE BUT IT IS AN INDIVIDUAL VARIANCE BASED ON THE PATH COORDINATES
+# 
+# load("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ALLVZ_proj.RData")
+
+CTRall <- list(list(list()))
+
+# 
+DISall <- list(list(list()))
+
+
+
+alpha 
+
+for (i in 1:length(ALLVZ_proj)){
+# # 
+  if (names(ALLVZ_proj)[i] %in% splitids[[2]]){
+
+    CTRall[[names(ALLVZ_proj)[i]]] <- list(list())
+    
+ 
+    for (trial in 1:no_trials){
+# # 
+          CTRall[[names(ALLVZ_proj)[i]]][[names(ALLVZ_proj[[1]][[2]])[[trial]]]] <- list()
+# #          #traj_coord(myfiles[[i]][[trial]],mylandmarks)
+# #           #A <- VZ_projcoord(myfiles[[i]],mylandmarks,pos_landmarks)
+# #           #yy[[i]][[j]] <- list()
+# #           B <- A[[2]][[trial]]
+# # 
+          CTRall[[names(ALLVZ_proj)[i]]][[names(ALLVZ_proj[[1]][[2]])[[trial]]]] <- onesample_test ( ALLVZ_proj[[names( ALLVZ_proj)[i]]][[2]][[trial]],mu_Z,alpha)
+ print(paste("participant",names(myfiles)[i],"Trial",names(ALLVZ_proj[[2]])[trial],"CTR"))
+        # names(CTRall[[names(ALLVZ_proj)[i]]])[trial] <- names(ALLVZ_proj[[names( ALLVZ_proj)[i]]][[2]])[trial]
+
+           print(names(ALLVZ_proj)[i])
+# # 
+# # 
+    }
+    CTRall[[names(ALLVZ_proj)[i]]] <- CTRall[[names(ALLVZ_proj)[i]]][-1]
+# # 
+  }
+# # 
+
+# # #
+# #
+# 
+# 
+# 
+# # # 
+
+  if (names(ALLVZ_proj)[i] %in% c(splitids[[3]],splitids[[4]])){
+# # 
+
+    DISall[[names(ALLVZ_proj)[i]]] <- list(list())
+# # 
+
+# # 
+    for (trial in 1:no_trials){
+# # 
+            DISall[[names(ALLVZ_proj)[i]]][[names(ALLVZ_proj[[1]][[2]])[[trial]]]] <- list()
+# # 
+
+ 
+           DISall[[names(ALLVZ_proj)[i]]][[names(ALLVZ_proj[[1]][[2]])[[trial]]]] <- onesample_test ( ALLVZ_proj[[names( ALLVZ_proj)[i]]][[2]][[trial]],mu_Z,alpha)
+      print(paste("participant",names(myfiles)[i],"Trial",names(ALLVZ_proj[[2]])[trial],"DIS"))
+      # names(DISall[[names(ALLVZ_proj)[i]]])[trial] <- names(ALLVZ_proj[[names( ALLVZ_proj)[i]]][[2]])[trial]
+
+      print(names(ALLVZ_proj)[i])
+    }
+    DISall[[names(ALLVZ_proj)[i]]] <- DISall[[names(ALLVZ_proj)[i]]][-1]
+# # 
+    }
+
+}
+CTRall <- CTRall[-1]
+DISall <- DISall[-1]
+
+#CHANGE DIRECTORY
+# save(DISall,file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/DIS_all.RData"))
+# save(CTRall,file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTR_all.RData"))
+
+```
+
+CREATE THE DATA SET USED FOR ADA BOOSTING
+
+```{r, echo=FALSE,error=FALSE,include=FALSE,warning = FALSE, message = FALSE, eval=FALSE}
+ ################3
+ ###################
+ #CHANGE DIRECTORY
+ #load("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/CTRall_ord_new.RData")#CTR_all
+# load("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/DISall_ord_new.RData")#DIS_all
+
+all_glm_data <- glm_data(CTRall,DISall)
+
+ #CHANGE DIRECTORY
+# save(all_glm_data,file=paste("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/all_glm_data.RData"))
+
+```
+`
+
+
+Classification with ADABoosting 
+
+```{r error=FALSE,include=FALSE, eval=FALSE}
+library(caTools)
+library(adabag)
+# 
+# load("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/all_glm_data.RData")
+
+# BOOSTING
+# Split the dataset into training and testing sets
+
+#1000
+no_simulations <- 10
+ada_model <- list(list(list()))
+glm_data_group <- all_glm_data[[1]][,q+1]
+
+for (j in 1:no_simulations){
+  #set.seed(123)
+  split <- sample.split(glm_data_group, SplitRatio = 0.7)
+
+
+  ada_model[[j]] <- list()
+  
+  
+  for (l in 1:no_trials){
+    colnames(all_glm_data[[l]])[q+1] <- "group"
+    colnames(all_glm_data[[l]])[1:q] <- paste("Landmark",rownames(ordered_landmarks[[1]])[-c(1:5)],sep="")
+    train <- all_glm_data[[l]][split, ]
+    test <- all_glm_data[[l]][!split, ]
+# Fit the AdaBoost model using decision
+# trees as base learners
+     ada_model[[j]][[l]]<- boosting(data = train, group ~ ., 
+                  boos = TRUE, mfinal = 10,
+                  control = rpart.control(cp = 0.01,
+                                          minsplit = 3))
+
+        
+# Make predictions on the test set
+    ada_model[[j]][[l]]$predictions <- predict(ada_model[[j]][[l]], newdata = test)
+   
+   
+
+# Calculate the confusion matrix
+    ada_model[[j]][[l]]$confusion_matrix <- table(as.factor(ada_model[[j]][[l]]$predictions$class), test$group)
+
+
+# # Calculate the accuracy
+#     accuracy <- sum(diag(confusion_matrix)) / sum(confusion_matrix)
+#     ada_model[[j]][[ll]]$accuracy <- accuracy
+# # Print the confusion matrix and accuracy
+    print(l)
+   # print(confusion_matrix)
+    # print(paste0("Accuracy: ", accuracy))
+###################################
+#####################################XBOOST
+
+  }
+    names(ada_model[[j]]) <- names(all_glm_data)
+    ada_model[[j]]$split <-  split 
+  
+}
+#CHANGE DIRECTORY
+  # save(ada_model,file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ada_model.RData")
+
+
+
+```
+
+DATA FOR CLASSIFICATION  METRICS
+
+```{r error=FALSE,include=FALSE, eval=FALSE}
+# load("C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ada_model.RData")
+
+
+no_simulations <- length(ada_model)
+
+sim_data <- list()
+
+for (l in 1:no_trials){
+    # 
+     sim_data[[l]] <- matrix(0,nrow=no_simulations,ncol=4)
+    
+    for (i in 1:no_simulations){
+
+      sim_data[[l]][i,1] <- ada_model[[i]][[l]]$confusion_matrix[1,1]
+
+    sim_data[[l]][i,2] <- ada_model[[i]][[l]]$confusion_matrix[2,1]
+    sim_data[[l]][i,3] <-ada_model[[i]][[l]]$confusion_matrix[1,2]
+    sim_data[[l]][i,4] <- ada_model[[i]][[l]]$confusion_matrix[2,2]
+
+  
+    } 
+     colnames(sim_data[[l]]) <- c("TP","FP","FN","TN")
+}
+
+
+
+```
+
+COMPUTE METRICS 
+
+```{r error=FALSE,include=FALSE, eval=FALSE}
+##############################
+##################
+################
+sim_metrics <- list()
+
+for (l in 1:no_trials){
+  sim_metrics[[l]] <- metrics_for_ada (sim_data[[l]])
+  
+}
+
+
+```
+
+
+COMPUTE METRICS STATISTICS
+
+```{r error=FALSE,include=FALSE, eval=FALSE}
+##############################
+
+# 
+est_acc <- matrix(0,ncol=1,nrow=no_trials)
+qacc <- matrix(0,ncol= 2,nrow=no_trials)
+CI_acc <- matrix(0,ncol= 2,nrow=no_trials)
+stat_acc <- matrix(0,ncol= 5,nrow=no_trials)
+agregated_counts <- matrix(0,ncol=1,nrow=no_trials)
+mean_counts <- matrix(0,ncol=1,nrow=no_trials)
+sd_counts <- matrix(0,ncol=1,nrow=no_trials)
+for (l in 1:no_trials){
+  
+  est_acc[l] <- mean(sim_metrics[[l]][,"Accuracy"]) 
+  qacc[l,] <- quantile(sim_metrics[[l]][,"Accuracy"],na.rm = T,probs = c(0.025,0.975))
+  CI_acc[l,] <- c(est_acc[l]-qacc[l]*sqrt(est_acc[l]*(1-est_acc[l])/no_simulations),min(1,est_acc[l]+qacc[l]*sqrt(est_acc[l]*(1-est_acc[l])/no_simulations)))
+  
+  
+} 
+  aggregated_counts <- colSums(sim_data[[l]])
+  
+  mean_counts <- colMeans(sim_data[[l]])
+
+  sd_counts <- sapply(data.frame(sim_data[[l]]), sd)
+
+  
+  ##############
+###ADABOOSTING IMPORTANCE
+ada_importance <- list()
+
+
+
+for (l in 1:no_trials){  
+  
+  ada_matrix <- matrix(0,ncol=q,nrow=no_simulations)
+  
+  for (j in 1:no_simulations){
+  #print(ada_model[[ll]]$importance)
+   print(l)
+    ada_matrix[j,] <- as.matrix(ada_model[[j]][[l]]$importance,nrow=1) 
+
+  print(which(ada_model[[j]][[l]]$importance>10))
+  #print(glm_data[[ll]]$"Landmark56")
+  }
+  
+  colnames(ada_matrix) <- names(ada_model[[j]][[l]]$importance)
+  ada_importance[[l]] <- ada_matrix
+  
+}
+
+ada_importance_total <- matrix(0,nrow=q,ncol=12)
+
+for (l in 1:no_trials){  
+  
+  ada_importance_total[,l] <- colSums(ada_importance[[l]])
+  
+  
+}  
+rownames(ada_importance_total) <- names(ada_model[[j]][[l]]$importance)
+ada_importance_total <- trunc(ada_importance_total)
+colnames(ada_importance_total) <-  names(all_glm_data)
+#
+#CHANGE DIRECTORY
+# save(ada_importance_total,file="C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/ada_importance_total.RData")
+
+
+ada_importance_total <- data.frame(ada_importance_total)
+
+ada_importance_total <- cbind(ada_importance_total,rownames(ada_importance_total))
+
+
+```
+PLOT AGGREGATED VARIABLE IMPORTANCE IN ADA BOOSTING ANALYSIS
+
+```{r error=FALSE,include=FALSE, eval=FALSE}
+
+library(reshape2)
+ada_importance_total_melt <- melt(ada_importance_total)
+colnames(ada_importance_total_melt) <- c("Landmark","variable","value")
+
+gimportance <- ggplot(data=ada_importance_total_melt,
+       aes(x=variable, y=Landmark, fill=value)) + geom_tile() + 
+       geom_text(aes(label=value), color='white') + theme_bw()
+#######################
+
+#CHANGE DIRECTORY
+    # ggsave(gimportance,
+    #    filename = "C:/Users/mpric/Documents/Activitate_sttintifica/consulting/VitaminD_study/Cerasela/Tables_all_27.06/gimportance.png",
+    #    device = "png"
+    #   , height = 4, width = 7, units = "in",dpi=100)
+
+
+
+```
